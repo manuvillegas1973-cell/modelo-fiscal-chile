@@ -1,0 +1,41 @@
+# Control de versiones
+.git
+.gitignore
+
+# Entorno virtual
+.venv
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Cache de herramientas
+.mypy_cache
+.pytest_cache
+.ruff_cache
+
+# Jupyter
+notebooks/
+*.ipynb
+.ipynb_checkpoints/
+
+# Reportes generados
+reports/
+
+# Docker
+Dockerfile
+docker-compose.yml
+nginx/
+
+# Docs
+docs/
+README.md
+
+# Tests (no necesarios en producción)
+tests/
+
+# Scripts de solo desarrollo (no necesarios en producción)
+calibrar.py
+etl.py
+deploy.sh

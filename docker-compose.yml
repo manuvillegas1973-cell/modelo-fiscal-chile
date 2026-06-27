@@ -1,0 +1,42 @@
+services:
+
+  # ── Aplicación principal (Dash + FastAPI en un contenedor) ───────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: macrofiscal-app
+    restart: unless-stopped
+    volumes:
+      # Persiste la base de datos SQLite fuera del contenedor
+      - ./datos:/app/datos
+    environment:
+      - PYTHONPATH=/app/src
+      - PYTHONUNBUFFERED=1
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/v1/salud"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    networks:
+      - macrofiscal-net
+
+  # ── Nginx reverse proxy ──────────────────────────────────────────────────
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: macrofiscal-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    networks:
+      - macrofiscal-net
+
+networks:
+  macrofiscal-net:
+    driver: bridge

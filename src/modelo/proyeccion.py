@@ -54,7 +54,6 @@ def simular(
     pib_tend_idx = 100.0
     deuda_nom = P.DEUDA_NOMINAL_2026
     recaudacion = P.INGRESOS_EFECTIVOS_2026
-    gasto_base = P.GASTO_TOTAL_2026
     inflacion_esperada = 0.03  # meta BCCh
 
     resultados: list[ProyeccionAnual] = []
@@ -131,8 +130,9 @@ def simular(
 
         recaudacion_nueva = recaudacion + delta_ciclo + delta_tasa + delta_brecha
 
-        # 9. Gasto (crece con PIB tendencial + política de gasto)
-        gasto_nuevo = gasto_base * (1.0 + crec_pib_nom) + (dg_c + dg_i + dg_tr) * pib_nom_nuevo
+        # 9. Gasto como ratio estable del PIB + delta permanente de política
+        # Se ancla al ratio base cada año para evitar compounding del delta
+        gasto_nuevo = (P.GASTO_PIB_2026 + dg_c + dg_i + dg_tr) * pib_nom_nuevo
 
         # 10. Intereses
         intereses = E.costo_intereses(
@@ -184,7 +184,6 @@ def simular(
         pib_tend_idx = pib_tend_idx_nuevo
         deuda_nom = deuda_nueva
         recaudacion = recaudacion_nueva
-        gasto_base = gasto_nuevo
         inflacion_esperada = pi  # expectativas adaptativas
 
     return ProyeccionMultianual(nombre_escenario=escenario.nombre, anios=resultados)

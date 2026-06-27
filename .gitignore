@@ -8,3 +8,17 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Cache de herramientas
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Base de datos local
+datos/macrofiscal.db
+
+# Reportes generados
+reports/
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
