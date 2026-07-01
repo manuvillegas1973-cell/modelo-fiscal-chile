@@ -92,17 +92,28 @@ def _escenario_desde_sliders(
     )
 
 
-def _tarjeta_kpi(titulo: str, valor: str, subtitulo: str = "", alerta: bool = False) -> html.Div:
+def _tarjeta_kpi(
+    titulo: str, valor: str, subtitulo: str = "",
+    alerta: bool = False, tip_key: str = "",
+) -> html.Div:
     color_borde = COLORES["peligro"] if alerta else COLORES["borde"]
     color_valor = COLORES["peligro"] if alerta else COLORES["header"]
+    titulo_children: list = [
+        html.Span(titulo, style={"textTransform": "uppercase", "letterSpacing": "0.05em"}),
+    ]
+    if tip_key and tip_key in _TOOLTIPS_KPI:
+        titulo_children.append(
+            html.Span(" ⓘ", className="tip-icon tip-icon-top",
+                      **{"data-tip": _TOOLTIPS_KPI[tip_key]})
+        )
     return html.Div(style={
         "backgroundColor": COLORES["tarjeta"], "borderRadius": "10px",
         "padding": "14px 16px", "border": f"2px solid {color_borde}",
         "boxShadow": "0 1px 3px rgba(0,0,0,.06)",
     }, children=[
-        html.P(titulo, style={
+        html.P(titulo_children, style={
             "margin": "0 0 4px", "fontSize": "0.70rem", "color": "#6B7280",
-            "fontWeight": "600", "textTransform": "uppercase", "letterSpacing": "0.05em",
+            "fontWeight": "600",
         }),
         html.P(valor, style={
             "margin": "0 0 2px", "fontSize": "1.30rem", "fontWeight": "700",
@@ -230,6 +241,100 @@ _STORE_INIT: list = []
 
 
 # ---------------------------------------------------------------------------
+# Tooltips de los controles
+# ---------------------------------------------------------------------------
+
+_TOOLTIPS: dict[str, str] = {
+    "iva": (
+        "Impuesto al Valor Agregado. Tasa general aplicada al consumo de bienes y servicios. "
+        "Chile mantiene 19% desde 1990. Representa ~45% de la recaudación tributaria total. "
+        "Es regresivo: los hogares de menores ingresos destinan mayor proporción de su ingreso al consumo gravado."
+    ),
+    "idpc": (
+        "Impuesto de Primera Categoría. Grava las rentas empresariales (capital). "
+        "La carga se concentra fuertemente en el quintil más rico: Q5 soporta ~87% del total. "
+        "Es el impuesto más progresivo del sistema tributario chileno."
+    ),
+    "brecha-iva": (
+        "Porcentaje de la brecha de evasión/elusión del IVA que se logra cerrar mediante fiscalización. "
+        "La brecha se estima en 4,4% del PIB (Jorratt 2024, SII). "
+        "⚠ Efecto regresivo: fiscalizar el IVA sin compensación gasto social aumenta la carga sobre quintiles bajos."
+    ),
+    "brecha-idpc": (
+        "Porcentaje de la brecha de evasión/elusión del IDPC que se cierra. "
+        "Brecha estimada en 1,8% del PIB (Jorratt 2024). "
+        "Efecto progresivo: el IDPC evadido está concentrado en empresas de mayor tamaño (Q5)."
+    ),
+    "consumo-gob": (
+        "Cambio en el consumo corriente del gobierno (remuneraciones de funcionarios, bienes y servicios) "
+        "expresado como puntos porcentuales del PIB. "
+        "Multiplicador fiscal: 0,8x (Fornero, Lozano & Matus 2019, BCCh). "
+        "Efecto sobre el PIB es inmediato pero menos persistente que la inversión pública."
+    ),
+    "inv-pub": (
+        "Cambio en la Formación Bruta de Capital Fijo del sector público (infraestructura, obras) "
+        "como pp del PIB. Multiplicador: 1,2x — el más alto del gasto público "
+        "(Fornero et al. 2019). Genera efectos positivos sobre la productividad privada en el largo plazo."
+    ),
+    "transferencias": (
+        "Cambio en transferencias monetarias directas a hogares (pensiones, subsidios, bonos de emergencia) "
+        "como pp del PIB. Multiplicador: 0,6x. "
+        "Instrumento más progresivo: el 31% del gasto se concentra en el quintil más pobre (Q1). "
+        "Reduce el Gini más que cualquier otro instrumento de gasto."
+    ),
+    "tpm": (
+        "Tasa de Política Monetaria del Banco Central de Chile. "
+        "Una TPM alta encarece el crédito y reduce la inversión privada. "
+        "En este modelo afecta la inversión privada (FBKF) y el nivel de actividad, "
+        "pero NO impacta directamente el balance fiscal del gobierno."
+    ),
+    "ptf": (
+        "Cambio en la Productividad Total de los Factores, que captura shocks de tecnología, "
+        "clima de negocios, reformas estructurales o fenómenos climáticos. "
+        "+1pp PTF equivale a ~0,8pp adicional de crecimiento del PIB anual. "
+        "Exógeno al modelo fiscal — no genera recaudación adicional."
+    ),
+    "anios": (
+        "Horizonte de proyección en años, desde 2026. "
+        "Define la extensión de la tabla y los gráficos de resultados. "
+        "Proyecciones a más de 6 años tienen mayor incertidumbre dado el modelo semi-estructural."
+    ),
+}
+
+# KPI outputs
+_TOOLTIPS_KPI: dict[str, str] = {
+    "pib": (
+        "Variación acumulada del PIB real respecto a la línea base en todo el horizonte de proyección. "
+        "Un valor positivo indica que el escenario genera más crecimiento que la trayectoria tendencial."
+    ),
+    "deuda": (
+        "Deuda bruta del gobierno central como % del PIB al final del horizonte. "
+        "Meta prudente de DIPRES: 45% del PIB. Superar este umbral activa la alerta roja."
+    ),
+    "balance": (
+        "Balance fiscal efectivo (ingresos − gastos) como % del PIB. "
+        "El balance estructural ajusta por el ciclo económico y el precio del cobre. "
+        "La regla de balance estructural de Chile apunta a −1% del PIB."
+    ),
+    "recaudacion": (
+        "Variación acumulada de la recaudación tributaria total (IVA + IDPC + otros) "
+        "respecto a la línea base, expresada en billones de CLP."
+    ),
+}
+
+
+def _label_info(texto: str, tip_key: str) -> html.Div:
+    """Etiqueta de slider con ícono ⓘ que muestra un tooltip CSS al hover."""
+    return html.Div(
+        style={"display": "flex", "alignItems": "center", "gap": "5px", "marginBottom": "4px"},
+        children=[
+            html.Span(texto, style={"fontSize": "0.82rem", "color": "#374151", "fontWeight": "600"}),
+            html.Span("ⓘ", className="tip-icon", **{"data-tip": _TOOLTIPS[tip_key]}),
+        ],
+    )
+
+
+# ---------------------------------------------------------------------------
 # Panel de controles — definido ANTES del layout para poder usarse en él
 # ---------------------------------------------------------------------------
 
@@ -241,25 +346,25 @@ def _panel_controles() -> html.Div:
             html.H3("🏛 Política Tributaria",
                     style={"margin": "0 0 12px", "fontSize": "0.92rem", "color": COLORES["header"]}),
             html.Div(style=SLIDER_STYLE, children=[
-                html.Div("IVA (%)", style=LABEL_STYLE),
+                _label_info("IVA (%)", "iva"),
                 dcc.Slider(id="sl-iva", min=15, max=25, step=0.5, value=19,
                            marks={i: str(i) for i in range(15, 26, 2)},
                            tooltip={"placement": "bottom", "always_visible": True}),
             ]),
             html.Div(style=SLIDER_STYLE, children=[
-                html.Div("IDPC — Imp. Primera Categoría (%)", style=LABEL_STYLE),
+                _label_info("IDPC — Imp. Primera Categoría (%)", "idpc"),
                 dcc.Slider(id="sl-idpc", min=18, max=35, step=0.5, value=27,
                            marks={i: str(i) for i in range(18, 36, 3)},
                            tooltip={"placement": "bottom", "always_visible": True}),
             ]),
             html.Div(style=SLIDER_STYLE, children=[
-                html.Div("Cierre brecha IVA (%)", style=LABEL_STYLE),
+                _label_info("Cierre brecha IVA (%)", "brecha-iva"),
                 dcc.Slider(id="sl-brecha-iva", min=0, max=100, step=5, value=0,
                            marks={0: "0", 50: "50", 100: "100"},
                            tooltip={"placement": "bottom", "always_visible": True}),
             ]),
             html.Div(style=SLIDER_STYLE, children=[
-                html.Div("Cierre brecha IDPC (%)", style=LABEL_STYLE),
+                _label_info("Cierre brecha IDPC (%)", "brecha-idpc"),
                 dcc.Slider(id="sl-brecha-idpc", min=0, max=100, step=5, value=0,
                            marks={0: "0", 50: "50", 100: "100"},
                            tooltip={"placement": "bottom", "always_visible": True}),
@@ -271,19 +376,19 @@ def _panel_controles() -> html.Div:
             html.H3("💰 Política de Gasto",
                     style={"margin": "0 0 12px", "fontSize": "0.92rem", "color": COLORES["header"]}),
             html.Div(style=SLIDER_STYLE, children=[
-                html.Div("Δ Consumo gobierno (pp PIB)", style=LABEL_STYLE),
+                _label_info("Δ Consumo gobierno (pp PIB)", "consumo-gob"),
                 dcc.Slider(id="sl-consumo-gob", min=-3, max=3, step=0.25, value=0,
                            marks={i: str(i) for i in range(-3, 4)},
                            tooltip={"placement": "bottom", "always_visible": True}),
             ]),
             html.Div(style=SLIDER_STYLE, children=[
-                html.Div("Δ Inversión pública (pp PIB)", style=LABEL_STYLE),
+                _label_info("Δ Inversión pública (pp PIB)", "inv-pub"),
                 dcc.Slider(id="sl-inv-pub", min=-3, max=3, step=0.25, value=0,
                            marks={i: str(i) for i in range(-3, 4)},
                            tooltip={"placement": "bottom", "always_visible": True}),
             ]),
             html.Div(style=SLIDER_STYLE, children=[
-                html.Div("Δ Transferencias (pp PIB)", style=LABEL_STYLE),
+                _label_info("Δ Transferencias (pp PIB)", "transferencias"),
                 dcc.Slider(id="sl-transferencias", min=-3, max=3, step=0.25, value=0,
                            marks={i: str(i) for i in range(-3, 4)},
                            tooltip={"placement": "bottom", "always_visible": True}),
@@ -295,19 +400,19 @@ def _panel_controles() -> html.Div:
             html.H3("🏦 Monetaria & Estructural",
                     style={"margin": "0 0 12px", "fontSize": "0.92rem", "color": COLORES["header"]}),
             html.Div(style=SLIDER_STYLE, children=[
-                html.Div("TPM (%)", style=LABEL_STYLE),
+                _label_info("TPM (%)", "tpm"),
                 dcc.Slider(id="sl-tpm", min=0.5, max=12, step=0.25, value=4.5,
                            marks={i: str(i) for i in [1, 3, 4.5, 6, 9, 12]},
                            tooltip={"placement": "bottom", "always_visible": True}),
             ]),
             html.Div(style=SLIDER_STYLE, children=[
-                html.Div("Δ PTF anual (pp)", style=LABEL_STYLE),
+                _label_info("Δ PTF anual (pp)", "ptf"),
                 dcc.Slider(id="sl-ptf", min=-1, max=1, step=0.05, value=0,
                            marks={-1: "-1", -0.5: "-0.5", 0: "0", 0.5: "0.5", 1: "1"},
                            tooltip={"placement": "bottom", "always_visible": True}),
             ]),
             html.Div(style=SLIDER_STYLE, children=[
-                html.Div("Horizonte de proyección (años)", style=LABEL_STYLE),
+                _label_info("Horizonte de proyección (años)", "anios"),
                 dcc.Slider(id="sl-anios", min=3, max=10, step=1, value=6,
                            marks={i: str(i) for i in range(3, 11)},
                            tooltip={"placement": "bottom", "always_visible": True}),
@@ -339,6 +444,396 @@ def _panel_controles() -> html.Div:
 
         html.Div(id="msg-guardado", style={"marginTop": "8px", "fontSize": "0.78rem", "color": COLORES["ok"]}),
     ])
+
+
+def _contenido_blog() -> html.Div:
+    """Tab estático con documentación del modelo extraída del PDF técnico."""
+
+    S = {"backgroundColor": COLORES["tarjeta"], "borderRadius": "10px",
+         "padding": "24px 32px", "marginBottom": "20px",
+         "border": f"1px solid {COLORES['borde']}", "boxShadow": "0 1px 3px rgba(0,0,0,.06)"}
+    H2 = {"margin": "0 0 14px", "fontSize": "1.05rem", "color": COLORES["header"],
+          "fontWeight": "700", "borderBottom": f"2px solid {COLORES['borde']}", "paddingBottom": "8px"}
+    H3 = {"margin": "16px 0 6px", "fontSize": "0.92rem", "color": COLORES["header"], "fontWeight": "600"}
+    P  = {"fontSize": "0.88rem", "color": "#374151", "lineHeight": "1.65", "margin": "0 0 10px"}
+    LI = {"fontSize": "0.88rem", "color": "#374151", "lineHeight": "1.65", "marginBottom": "5px"}
+    BADGE = {"display": "inline-block", "padding": "2px 9px", "borderRadius": "9999px",
+             "fontSize": "0.72rem", "fontWeight": "600", "marginRight": "4px"}
+
+    def badge(texto: str, color: str = "#DBEAFE", text_color: str = "#1E40AF") -> html.Span:
+        return html.Span(texto, style={**BADGE, "backgroundColor": color, "color": text_color})
+
+    def tabla_simple(cabeceras: list, filas: list) -> html.Table:
+        return html.Table(style={"width": "100%", "borderCollapse": "collapse",
+                                 "fontSize": "0.82rem", "marginTop": "10px"}, children=[
+            html.Thead(html.Tr([
+                html.Th(c, style={"backgroundColor": COLORES["header"], "color": "white",
+                                  "padding": "8px 12px", "textAlign": "left", "fontWeight": "600"})
+                for c in cabeceras
+            ])),
+            html.Tbody([
+                html.Tr([
+                    html.Td(cel, style={"padding": "7px 12px",
+                                        "borderBottom": f"1px solid {COLORES['borde']}",
+                                        "backgroundColor": "#F9FAFB" if i % 2 else "white"})
+                    for cel in fila
+                ]) for i, fila in enumerate(filas)
+            ]),
+        ])
+
+    return html.Div(
+        id="contenido-blog",
+        style={"display": "none", "padding": "24px 32px", "maxWidth": "960px", "margin": "0 auto"},
+        children=[
+
+            # ── ENCABEZADO ────────────────────────────────────────────────────
+            html.Div(style={**S, "background": "linear-gradient(135deg,#1E3A5F 0%,#2563EB 100%)",
+                            "color": "white", "border": "none"}, children=[
+                html.P("DOCUMENTACIÓN TÉCNICA", style={"fontSize": "0.72rem", "opacity": ".65",
+                       "letterSpacing": "0.1em", "margin": "0 0 6px", "fontWeight": "600"}),
+                html.H1("Modelo Macro-Fiscal Semi-Estructural — Chile",
+                        style={"margin": "0 0 8px", "fontSize": "1.5rem", "color": "white", "fontWeight": "700"}),
+                html.P("Versión 1.0 · Documento técnico de calibración",
+                       style={"opacity": ".8", "fontSize": "0.88rem", "margin": "0 0 14px"}),
+                html.Div(style={"display": "flex", "gap": "8px", "flexWrap": "wrap"}, children=[
+                    badge("Python 3.11", "#1E40AF", "white"),
+                    badge("Dash 4.3", "#065F46", "white"),
+                    badge("Línea base: DIPRES IFP 4T25", "#92400E", "white"),
+                    badge("Año base: 2026", "#374151", "white"),
+                ]),
+            ]),
+
+            # ── 1. QUÉ ES ESTE PANEL ─────────────────────────────────────────
+            html.Div(style=S, children=[
+                html.H2("1. ¿Qué es este panel?", style=H2),
+                html.P(
+                    "El Panel de Simulación de Políticas Públicas es una herramienta de análisis "
+                    "macro-fiscal que traduce decisiones de política en efectos macroeconómicos y fiscales "
+                    "modelables, con coeficientes referenciados a la literatura empírica chilena.",
+                    style=P),
+                html.P(
+                    "Opera en frecuencia anual con horizonte de 5 a 10 años. Se calibra sobre el año base 2026 "
+                    "y proyecta divergencias respecto a una línea base oficial (DIPRES, Informe de Finanzas Públicas). "
+                    "Es un modelo semi-estructural: no es un DSGE completo, pero sí usa parámetros derivados "
+                    "de modelos DSGE y SVAR estimados para Chile.",
+                    style=P),
+                html.P(
+                    "La granularidad es suficiente para evaluar el impacto agregado de una decisión y su impacto "
+                    "fiscal, pero no es microsimulación separada con microdatos Casen.",
+                    style=P),
+            ]),
+
+            # ── 2. VARIABLES ────────────────────────────────────────────────
+            html.Div(style=S, children=[
+                html.H2("2. Variables del modelo", style=H2),
+                html.H3("Variables endógenas (output)", style=H3),
+                tabla_simple(
+                    ["Variable", "Símbolo", "Unidad"],
+                    [
+                        ["PIB real",                    "Y",       "Var. % anual"],
+                        ["PIB nominal",                 "Y_n",     "Billones CLP"],
+                        ["Recaudación tributaria",      "T",       "Billones CLP"],
+                        ["Gasto público",               "G",       "Billones CLP"],
+                        ["Balance fiscal efectivo",     "B = T–G", "% del PIB"],
+                        ["Balance cíclicamente ajustado", "B*",    "% del PIB"],
+                        ["Deuda bruta gobierno central","D",        "% del PIB"],
+                        ["Inversión privada (FBKF)",   "I_p",     "Var. % anual"],
+                        ["Inflación",                   "π",       "%"],
+                        ["Brecha del producto",         "y_gap",   "%"],
+                    ]
+                ),
+                html.H3("Variables exógenas (palancas de política)", style={**H3, "marginTop": "20px"}),
+                tabla_simple(
+                    ["Política", "Variable", "Rango razonable"],
+                    [
+                        ["Tasa IVA",                                  "τ_IVA",     "15–25%"],
+                        ["Impuesto Primera Categoría",                "τ_IDPC",    "18–35%"],
+                        ["Impuesto Global Complementario (máximo)",   "τ_IGC",     "30–50%"],
+                        ["Royalty / Imp. específico minería",         "τ_ROY",     "0–15% (sobre operacional)"],
+                        ["Gasto en consumo de gobierno",              "ΔG_c",      "Δ% PIB"],
+                        ["Gasto en inversión pública",                "ΔG_i",      "Δ% PIB"],
+                        ["Transferencias monetarias",                 "ΔTR",       "Δ% PIB"],
+                        ["Tasa de Política Monetaria",                "TPM",       "0,5–12%"],
+                        ["Reasignación entre ministerios",            "ΔG_min(j)", "Billones CLP"],
+                    ]
+                ),
+            ]),
+
+            # ── 3. PARÁMETROS BASE 2026 ──────────────────────────────────────
+            html.Div(style=S, children=[
+                html.H2("3. Parámetros base 2026 (línea base oficial)", style=H2),
+                html.P("Fuente: DIPRES, Informe de Finanzas Públicas 4T 2025 (febrero 2026) y Ley 21.796.", style=P),
+                tabla_simple(
+                    ["Parámetro", "Valor", "Fuente"],
+                    [
+                        ["PIB nominal 2026 estimado",         "353,3 bn CLP",           "IFP 4T25, DIPRES"],
+                        ["PIB tendencial 2026–2030 promedio", "2,1% no minero / 2,2% total", "Comité Consultivo + BCCh"],
+                        ["Crecimiento PTF tendencial",        "0,35% anual",             "Comité Consultivo 2025"],
+                        ["Gasto público total",               "$88,5 bn (25,8% PIB)",    "IFP 4T25"],
+                        ["Ingresos efectivos 2026",           "$79,2 bn (22,0% PIB)",    "IFP 4T25"],
+                        ["Ingresos estructurales 2026",       "$76,2 bn (21,6% PIB)",    "IFP 4T25"],
+                        ["Déficit efectivo proyectado",       "1,8% PIB",                "IFP 4T25"],
+                        ["Déficit cíclicamente ajustado",     "2,7% PIB",                "IFP 4T25"],
+                        ["Deuda bruta gobierno central",      "43,2% PIB ($152,6 bn)",   "IFP 4T25"],
+                        ["Meta deuda prudente",               "45% PIB",                 "Decreto 542/2025 Hacienda"],
+                        ["Tasa de Política Monetaria",        "4,5%",                    "BCCh, dic 2025"],
+                        ["Precio referencia cobre",           "US¢438/lb",               "Comité Cobre, julio 2025"],
+                        ["Tasa IVA",                          "19%",                     "DL 825"],
+                        ["Tasa IDPC (régimen general)",       "27%",                     "Ley sobre Impuesto a la Renta"],
+                        ["Tasa IDPC (Pyme régimen 14D)",      "12,5% (2025, transitoria)","SII"],
+                        ["IVA participación en recaudación",  "~50% (vs 40% OCDE)",      "DIPRES"],
+                        ["Renta participación en recaudación","~60%",                    "DIPRES"],
+                    ]
+                ),
+                html.H3("Brecha de cumplimiento tributario (Jorratt para SII, 2024)", style={**H3, "marginTop": "20px"}),
+                tabla_simple(
+                    ["Impuesto", "Brecha (% PIB)", "Tasa de incumplimiento"],
+                    [
+                        ["IVA",               "1,8%", "18,4%"],
+                        ["Primera Categoría", "4,7%", "51,4%"],
+                        ["Total",             "6,5%", "—"],
+                    ]
+                ),
+                html.P(
+                    "Este es el universo de recaudación adicional teóricamente capturable por fiscalización, sin tocar tasas.",
+                    style={**P, "marginTop": "10px", "fontStyle": "italic", "color": "#6B7280"}),
+            ]),
+
+            # ── 4. SISTEMA DE ECUACIONES ─────────────────────────────────────
+            html.Div(style=S, children=[
+                html.H2("4. Sistema de ecuaciones del modelo", style=H2),
+
+                html.H3("4.1 PIB tendencial (Cobb-Douglas)", style=H3),
+                html.Div("ΔY_tend = ΔPTF + α · ΔL + (1 − α) · ΔK",
+                         style={"backgroundColor": "#F0F4FF", "borderLeft": "4px solid #2563EB",
+                                "padding": "10px 16px", "borderRadius": "0 8px 8px 0",
+                                "fontFamily": "monospace", "fontSize": "0.9rem", "color": "#1E40AF",
+                                "margin": "6px 0 10px"}),
+                html.P("donde α = 0,5 (BCCh). Esto se usa para descomponer en línea base; "
+                       "las simulaciones de política perturban este vector.", style=P),
+
+                html.H3("4.2 PIB efectivo (con efecto cíclico)", style=H3),
+                html.Div("ΔY_t = ΔY_tend + multiplicadores · shocks_políticos + ε",
+                         style={"backgroundColor": "#F0F4FF", "borderLeft": "4px solid #2563EB",
+                                "padding": "10px 16px", "borderRadius": "0 8px 8px 0",
+                                "fontFamily": "monospace", "fontSize": "0.9rem", "color": "#1E40AF",
+                                "margin": "6px 0 10px"}),
+
+                html.H3("Multiplicadores fiscales (Fornero, Guerra-Salas & Pérez, 2019 · BCCh)", style=H3),
+                tabla_simple(
+                    ["Componente del gasto", "Multiplicador estimado", "Aplicación"],
+                    [
+                        ["Gasto total agregado", "= 1,0", "Default si no se desagrega"],
+                        ["Consumo de gobierno",  "= 0,8", "Δ en compras y remuneraciones del Estado"],
+                        ["Inversión pública",    "= 2,0", "Δ en FBKF gobierno (infraestructura, MOP)"],
+                        ["Transferencias",       "< 1,0 (≈0,7)", "Δ en transferencias monetarias a hogares"],
+                    ]
+                ),
+                html.P("Implementación: si la política agrega 1% del PIB en inversión pública, "
+                       "ΔY = +2,0% (efecto pico, decae a 0 en ~3 años).", style={**P, "marginTop": "10px"}),
+
+                html.H3("4.3 Recaudación tributaria", style=H3),
+                html.P("La elasticidad clave es la elasticidad recaudación-PIB. "
+                       "Hay dos estimaciones de referencia para Chile:", style=P),
+                tabla_simple(
+                    ["Categoría", "Elasticidad (Rodríguez/Escobar/Jorratt 2009, DIPRES)", "Elasticidad (Cerda et al. 2019)"],
+                    [
+                        ["Impuestos directos (Renta)", "1,63", "1,83–1,90"],
+                        ["Impuestos indirectos (IVA)", "1,04", "1,24–1,40"],
+                    ]
+                ),
+                html.P("Recomendación: usar Rodríguez et al. para línea base "
+                       "(es la que usa DIPRES en sus proyecciones oficiales) y Cerda et al. "
+                       "como escenario alternativo.", style={**P, "marginTop": "10px"}),
+
+                html.H3("Cambio de tasa (en base):", style=H3),
+                html.Ul(style={"paddingLeft": "20px", "margin": "4px 0 12px"}, children=[
+                    html.Li("ΔT_IVA = (Δτ_IVA + Δcumplimiento_IVA) × base_consumo", style=LI),
+                    html.Li("ΔT_IDPC = Δτ_IDPC · base_imponible − ajuste_inversión", style=LI),
+                ]),
+
+                html.H3("4.4 Inversión privada (sensibilidad al IDPC)", style=H3),
+                html.Div("Δ%I_p = ε_I · Δτ_IDPC",
+                         style={"backgroundColor": "#F0F4FF", "borderLeft": "4px solid #2563EB",
+                                "padding": "10px 16px", "borderRadius": "0 8px 8px 0",
+                                "fontFamily": "monospace", "fontSize": "0.9rem", "color": "#1E40AF",
+                                "margin": "6px 0 10px"}),
+                html.P("con elasticidad ε_I = −0,5 (SOFOFA, basada en Comisión Marfán 2023). "
+                       "Esto significa que una rebaja de 4pp del IDPC genera un aumento de +14,8% "
+                       "en FBKF (sobre base US$91.000 millones, +US$66.700 millones en 4 años). "
+                       "Efecto en PIB de largo plazo: cada −1pp IDPC → +0,65% PIB en nivel "
+                       "distribuido a 10 años. Cuidado con curva de Laffer.", style=P),
+
+                html.H3("4.5 Servicio de la deuda", style=H3),
+                html.Div("D_t = D_{t−1} + (G_t − T_t) − seigniorage + Δtipo_de_cambio · D_externa",
+                         style={"backgroundColor": "#F0F4FF", "borderLeft": "4px solid #2563EB",
+                                "padding": "10px 16px", "borderRadius": "0 8px 8px 0",
+                                "fontFamily": "monospace", "fontSize": "0.9rem", "color": "#1E40AF",
+                                "margin": "6px 0 10px"}),
+                html.P("Regla de pulgar: cada +100pb TPM → +0,4% PIB en intereses acumulados a 5 años.", style=P),
+
+                html.H3("4.6 Acumulación de deuda", style=H3),
+                html.Div("π_t = α · e · c + ε_gap · y_gap + ψ · π_importada + r",
+                         style={"backgroundColor": "#F0F4FF", "borderLeft": "4px solid #2563EB",
+                                "padding": "10px 16px", "borderRadius": "0 8px 8px 0",
+                                "fontFamily": "monospace", "fontSize": "0.9rem", "color": "#1E40AF",
+                                "margin": "6px 0 10px"}),
+                html.P("donde φ = 0,15 (sensibilidad inflación a brecha producto, Chile post-2010); "
+                       "π_importada ligada a tipo de cambio y precio internacional de commodities.", style=P),
+
+                html.H3("4.7 Brecha del producto", style=H3),
+                html.P("Cierra naturalmente en ~2 años si no hay nuevos shocks. La regla de Taylor del BCCh "
+                       "implícita reacciona a y_gap y a (π − meta).", style=P),
+            ]),
+
+            # ── 5. SUBMÓDULOS ────────────────────────────────────────────────
+            html.Div(style=S, children=[
+                html.H2("5. Submódulos por tipo de política", style=H2),
+
+                html.H3("5.1 Política tributaria", style=H3),
+                html.P("Inputs: τ_IVA, τ_IDPC, τ_IGC, τ_ROY, fiscalización (cierre de brecha). Mecanismo:", style=P),
+                html.Ol(style={"paddingLeft": "20px"}, children=[
+                    html.Li("Calcular Δrecaudación estática (solo cambio de tasa, base constante)", style=LI),
+                    html.Li("Aplicar elasticidades de comportamiento (consumo cae si sube IVA, inversión cae si sube IDPC)", style=LI),
+                    html.Li("Recalcular base imponible ajustada", style=LI),
+                    html.Li("Computar recaudación dinámica", style=LI),
+                    html.Li("Si cambio > ±3% PIB, aplicar loop retroalimentación (efecto de segundo orden)", style=LI),
+                ]),
+                html.P("Limitación honesta: no modelamos efectos de equilibrio general completo. "
+                       "Las elasticidades son parciales.", style={**P, "fontStyle": "italic", "color": "#6B7280"}),
+
+                html.H3("5.2 Reasignación de gasto", style=H3),
+                html.P("Inputs: ΔG_min(j) para cada ministerio j, sujeto a ΣΔG_min(j) = 0 (suma cero) "
+                       "o relajando con financiamiento.", style=P),
+                html.Ol(style={"paddingLeft": "20px"}, children=[
+                    html.Li("Aplicar multiplicador correspondiente según el tipo de gasto (consumo, inversión, transferencias)", style=LI),
+                    html.Li("Los distintos ministerios tienen mezclas distintas. Ejemplo (calibrar caso por caso): MOP 80% inversión / 20% consumo → multiplicador ponderado ≈ 1,8", style=LI),
+                    html.Li("Sumar impactos sectoriales y agregar", style=LI),
+                ]),
+                html.P("Importante: este módulo es solo para el corto-medio plazo. Los efectos de largo plazo "
+                       "de educación o salud sobre productividad (PTF) son canales separados que requieren "
+                       "modelación independiente (efecto sobre años de escolaridad, esperanza de vida, etc.).", style=P),
+
+                html.H3("5.3 Política monetaria (TPM)", style=H3),
+                html.P("Inputs: TPM (herramienta), expectativa de inflación, regla de Taylor.", style=P),
+                html.Ol(style={"paddingLeft": "20px"}, children=[
+                    html.Li("ΔTPM → Δtasas de mercado (pass-through ~0,7 a 1 año, ~1,0 a 2 años)", style=LI),
+                    html.Li("Δtasas → Δconsumo (elasticidad −0,1) y Δinversión (elasticidad −0,5)", style=LI),
+                    html.Li("Δdemanda agregada → Δbrecha producto → Δinflación (vía Phillips)", style=LI),
+                    html.Li("ΔTPM → Δcosto deuda interna (directo)", style=LI),
+                    html.Li("ΔTPM (frente a tasas externas) → Δtipo de cambio → Δinflación importada → Δdeuda externa en CLP", style=LI),
+                ]),
+                html.P("Nota: en Chile el BCCh es autónomo. En el panel esto es contrafactual "
+                       "(\"¿qué pasaría si la TPM fuera X%?\"), no palanca directa del Ejecutivo.", style={**P, "fontStyle": "italic", "color": "#6B7280"}),
+
+                html.H3("5.4 Reformas estructurales", style=H3),
+                html.P("Las reformas (pensiones, salud, regulatorias) afectan el PIB tendencial, no el cíclico. "
+                       "El canal típico es vía participación laboral L o PTF.", style=P),
+                html.Ul(style={"paddingLeft": "20px", "margin": "4px 0 10px"}, children=[
+                    html.Li("Reforma de Pensiones (Ley 21.735, 2025): aumenta cotización en 6pp gradualmente; "
+                            "Costo fiscal 1,2% PIB; efecto PTF: +0,2 a +0,4pp/año en 5 años (vía ahorro forzoso + mercado de capitales)", style=LI),
+                    html.Li("Ley Marco de Permisos Sectoriales (Ley 21.770): reduce burocracia regulatoria a inversión; "
+                            "Efecto estimado en PIB tendencial +0,2 a +0,5pp/año (Comisión Fiscal y Crecimiento Tendencial 2023); "
+                            "efecto estimado en PIB: +0,2 a +0,5pp/año en 5 años", style=LI),
+                ]),
+            ]),
+
+            # ── 6. FUENTES DE DATOS ──────────────────────────────────────────
+            html.Div(style=S, children=[
+                html.H2("6. Fuentes de datos para alimentación automática", style=H2),
+                tabla_simple(
+                    ["Fuente", "Variables", "Acceso", "Frecuencia"],
+                    [
+                        ["DIPRES — Base presupuesto", "Gasto por partida/capítulo/programa/ítem", "XLS + PDF en dipres.gob.cl", "Anual + ejecución mensual"],
+                        ["DIPRES — IFP (4 al año)",   "Ingresos, gastos, deuda, balance estructural", "PDF + datasets", "Trimestral"],
+                        ["Banco Central — BDE",        "PIB, IPC, TPM, deuda externa, tipo de cambio", "API (si.bcentral.cl)", "Mensual/Trimestral"],
+                        ["SII — Estadísticas tributarias", "Recaudación por impuesto, contribuyentes por tramo", "XLS en sii.cl", "Mensual + anual detallado"],
+                        ["Cochilco",                   "Producción minera, precio cobre", "API", "Mensual"],
+                        ["INE — Casen",                "Datos distributivos (deciles, pobreza)", "Microdatos", "Bianual"],
+                        ["Consejo Fiscal Autónomo",    "Documentos de trabajo, elasticidades", "PDF en cfachile.cl", "Variable"],
+                    ]
+                ),
+            ]),
+
+            # ── 7. LIMITACIONES ──────────────────────────────────────────────
+            html.Div(style=S, children=[
+                html.H2("7. Limitaciones honestas del modelo v1", style=H2),
+                html.Ol(style={"paddingLeft": "20px"}, children=[
+                    html.Li([html.B("No es DSGE completo: "), "no captura todos los efectos de equilibrio general ni expectativas racionales endógenas. Los resultados son indicativos."], style=LI),
+                    html.Li([html.B("Coeficientes promediohistóricas: "), "las elasticidades no son estables. Cambios estructurales (ej. digitalización, demografía) modifican parámetros."], style=LI),
+                    html.Li([html.B("No micro a nivel hogar: "), "el módulo de incidencia distributiva usa vectores de incidencia agregados calibrados con CASEN, no microdatos individuales."], style=LI),
+                    html.Li([html.B("Sector externo simplificado: "), "el tipo de cambio entra como cuasi-exógeno influido por TPM y precio del cobre; no hay modelación explícita de cuenta corriente."], style=LI),
+                    html.Li([html.B("Sin sector financiero detallado: "), "no hay modelación de transmisión bancaria, mercado de capitales, riesgo soberano explícitamente."], style=LI),
+                    html.Li([html.B("Multiplicadores fiscales de Fornero et al. (2019): "), "estimados con datos pre-pandemia (2010–2019). Los efectos post-pandemia de largo plazo de salud y educación afectan PTF con rezagos de 10–20 años."], style=LI),
+                    html.Li([html.B("Efectos de oferta de las reformas: "), "no modelados con detalle; capturados como shocks a PTF con rangos, pero el debate sobre magnitudes continúa."], style=LI),
+                    html.Li([html.B("Curva de Laffer — Chile no está en el lado derecho: "), "la evidencia chilena e internacional sugiere que Chile no está en el lado derecho. La rebaja del IDPC no se autofinancia sin compensaciones en el otro lado."], style=LI),
+                ]),
+            ]),
+
+            # ── 8. ROADMAP ────────────────────────────────────────────────────
+            html.Div(style=S, children=[
+                html.H2("8. Roadmap de implementación", style=H2),
+                tabla_simple(
+                    ["Fase", "Objetivo", "Estado"],
+                    [
+                        ["0. Spec",           "Este documento",                                         "✓ Completado"],
+                        ["1. Núcleo numérico","Implementar ecuaciones 3.1 a 3.8 en Python",             "✓ Completado"],
+                        ["2. Calibración",    "Cargar parámetros oficiales, backtesting 2015–2024",     "✓ Completado"],
+                        ["3. ETL",            "Pipeline de datos DIPRES + BCCh + SII",                  "✓ Completado"],
+                        ["4. API",            "Servicio REST con endpoints /v1/simular, /v1/parametros","✓ Completado"],
+                        ["5. Frontend",       "Dashboard con sliders y drill down",                     "✓ Completado"],
+                        ["6. Validación",     "Módulo distributivo — incidencia por quintil (Casen)",   "✓ Completado"],
+                        ["7. Reporte",        "Exportación HTML autocontenido con Plotly",              "✓ Completado"],
+                        ["8. Producción",     "Docker + nginx · despliegue en servidor",                "✓ Completado"],
+                    ]
+                ),
+            ]),
+
+            # ── 9. REFERENCIAS ────────────────────────────────────────────────
+            html.Div(style=S, children=[
+                html.H2("9. Referencias bibliográficas", style=H2),
+                html.H3("Multiplicadores fiscales en Chile:", style=H3),
+                html.Ul(style={"paddingLeft": "20px", "margin": "4px 0 14px"}, children=[
+                    html.Li("Fornero, J., Guerra-Salas, J. y Pérez, C. (2019). Multiplicadores Fiscales en Chile. Banco Central de Chile.", style=LI),
+                ]),
+                html.H3("Elasticidades tributarias:", style=H3),
+                html.Ul(style={"paddingLeft": "20px", "margin": "4px 0 14px"}, children=[
+                    html.Li("Rodríguez, J., Escobar, L. y Jorratt, M. (2009). Elasticidades tributarias en Chile. DIPRES.", style=LI),
+                    html.Li("Cerda, R., Mies, V. y Salas, J. (2019). Estimación de elasticidades de los ingresos tributarios para Chile. CLAPES UC.", style=LI),
+                    html.Li("Arend, M. et al. (2019). Estimación de elasticidades de los ingresos fiscales no tributarios para Chile. Consejo Fiscal Autónomo.", style=LI),
+                ]),
+                html.H3("PIB tendencial:", style=H3),
+                html.Ul(style={"paddingLeft": "20px", "margin": "4px 0 14px"}, children=[
+                    html.Li("Banco Central de Chile (2021). Recuadro V.1: PIB tendencial. IPoM Diciembre 2021.", style=LI),
+                    html.Li("Comité Consultivo del PIB No Minero Tendencial (2025). Acta DIPRES.", style=LI),
+                ]),
+                html.H3("Impuesto corporativo e inversión:", style=H3),
+                html.Ul(style={"paddingLeft": "20px", "margin": "4px 0 14px"}, children=[
+                    html.Li("Comisión Marfán (2023). Informe sobre reforma tributaria y crecimiento. Ministerio de Hacienda.", style=LI),
+                    html.Li("Cerda, R. y Valente, J. (2020). Impacto corporativo e inversión en Chile. CLAPES UC.", style=LI),
+                    html.Li("Hacienda (2026). Informe de Estadísticas Tributarias.", style=LI),
+                ]),
+                html.H3("Brecha fiscal:", style=H3),
+                html.Ul(style={"paddingLeft": "20px", "margin": "4px 0 14px"}, children=[
+                    html.Li("Jorratt, M. (2024). Estimación de la evasión tributaria en Chile, IVA y Primera Categoría. SII.", style=LI),
+                ]),
+                html.H3("Marco fiscal:", style=H3),
+                html.Ul(style={"paddingLeft": "20px", "margin": "4px 0 14px"}, children=[
+                    html.Li("DIPRES. Informes de Finanzas Públicas (trimestrales).", style=LI),
+                    html.Li("Decreto 542/2025 Hacienda — Política fiscal y ancla de deuda 45% PIB.", style=LI),
+                    html.Li("Consejo Fiscal Autónomo. Documentos de trabajo (cfachile.cl).", style=LI),
+                ]),
+            ]),
+
+            # ── FOOTER ────────────────────────────────────────────────────────
+            html.Div(style={"textAlign": "center", "fontSize": "0.72rem", "color": "#9CA3AF",
+                            "padding": "16px", "borderTop": f"1px solid {COLORES['borde']}"}, children=[
+                "Panel de Simulación de Políticas Públicas — Chile · Modelo Macro-Fiscal Semi-Estructural v1.0 · ",
+                html.Br(),
+                "Fases 1–8 completadas · Línea base: DIPRES IFP 4T25 · Python 3.11 · Dash 4.3",
+            ]),
+        ],
+    )
 
 
 app.layout = html.Div(
@@ -387,6 +882,9 @@ app.layout = html.Div(
                 dcc.Tab(label="Impacto distributivo", value="tab-dist",
                         style={"color": "white", "backgroundColor": COLORES["header"], "border": "none", "padding": "10px 20px"},
                         selected_style={"color": "white", "backgroundColor": "#059669", "border": "none", "padding": "10px 20px", "fontWeight": "700"}),
+                dcc.Tab(label="📖 Acerca del modelo", value="tab-blog",
+                        style={"color": "white", "backgroundColor": COLORES["header"], "border": "none", "padding": "10px 20px"},
+                        selected_style={"color": "white", "backgroundColor": "#92400E", "border": "none", "padding": "10px 20px", "fontWeight": "700"}),
             ],
         ),
 
@@ -495,6 +993,9 @@ app.layout = html.Div(
                 ),
             ],
         ),
+
+        # ── TAB-BLOG: Acerca del modelo ──────────────────────────────────────
+        _contenido_blog(),
     ],
 )
 
@@ -512,6 +1013,7 @@ _HIDE = {"display": "none"}
     Output("contenido-comp",  "style"),
     Output("contenido-tabla", "style"),
     Output("contenido-dist",  "style"),
+    Output("contenido-blog",  "style"),
     Input("tabs", "value"),
 )
 def render_tab(tab: str) -> tuple:  # type: ignore[type-arg]
@@ -519,7 +1021,8 @@ def render_tab(tab: str) -> tuple:  # type: ignore[type-arg]
     comp  = _SHOW_BLOCK if tab == "tab-comp"  else _HIDE
     tabla = _SHOW_BLOCK if tab == "tab-tabla" else _HIDE
     dist  = _SHOW_BLOCK if tab == "tab-dist"  else _HIDE
-    return sim, comp, tabla, dist
+    blog  = _SHOW_BLOCK if tab == "tab-blog"  else _HIDE
+    return sim, comp, tabla, dist, blog
 
 
 # ---------------------------------------------------------------------------
@@ -590,15 +1093,15 @@ def actualizar(
 
     kpis = [
         _tarjeta_kpi("ΔPIB acumulado vs base",   f"{pib_acum_delta:+.1f}pp",
-                     f"Suma diferencias {anios} años"),
+                     f"Suma diferencias {anios} años", tip_key="pib"),
         _tarjeta_kpi("Deuda/PIB año final",      f"{ult_sim.deuda_pib:.1f}%",
                      f"Meta: 45% · base: {ult_lb.deuda_pib:.1f}%",
-                     alerta=ult_sim.deuda_pib > 45),
+                     alerta=ult_sim.deuda_pib > 45, tip_key="deuda"),
         _tarjeta_kpi("Balance fiscal año final", f"{ult_sim.balance_efectivo_pib:.1f}%",
                      f"Base: {ult_lb.balance_efectivo_pib:.1f}% PIB",
-                     alerta=ult_sim.balance_efectivo_pib < -3),
+                     alerta=ult_sim.balance_efectivo_pib < -3, tip_key="balance"),
         _tarjeta_kpi("ΔRecaudación acumulada",   f"{rec_acum_delta:+.1f} bn",
-                     f"Billones CLP · {anios} años"),
+                     f"Billones CLP · {anios} años", tip_key="recaudacion"),
     ]
 
     escenarios = [("Escenario activo", sim)]
