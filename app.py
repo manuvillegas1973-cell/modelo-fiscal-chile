@@ -233,7 +233,12 @@ def _csv_bytes(lb: ProyeccionMultianual, sim: ProyeccionMultianual) -> str:
 # Layout
 # ---------------------------------------------------------------------------
 
-app = Dash(__name__, title="Panel Macro-Fiscal Chile", suppress_callback_exceptions=True)
+app = Dash(
+    __name__,
+    title="Panel Macro-Fiscal Chile",
+    suppress_callback_exceptions=True,
+    meta_tags=[{"name": "viewport", "content": "width=device-width, initial-scale=1"}],
+)
 server = app.server  # expone el Flask subyacente para gunicorn
 
 # Store para escenarios guardados: lista de dicts serializables
@@ -843,21 +848,43 @@ app.layout = html.Div(
         # Header
         html.Div(
             style={"backgroundColor": COLORES["header"], "color": "white",
-                   "padding": "14px 28px", "display": "flex", "alignItems": "center", "gap": "14px"},
+                   "padding": "12px 28px", "display": "flex", "alignItems": "center", "gap": "16px"},
             children=[
-                html.Span("🇨🇱", style={"fontSize": "1.8rem"}),
+                # Ícono bandera
+                html.Span("🇨🇱", style={"fontSize": "1.6rem"}),
+                # Título
                 html.Div([
                     html.H1("Panel de Simulación de Políticas Públicas — Chile",
-                            style={"margin": 0, "fontSize": "1.25rem", "fontWeight": "700"}),
-                    html.P("Modelo macro-fiscal semi-estructural · Línea base: IFP 4T25 DIPRES · Fase 5",
-                           style={"margin": 0, "fontSize": "0.75rem", "opacity": "0.75"}),
+                            style={"margin": 0, "fontSize": "1.15rem", "fontWeight": "700"}),
+                    html.P("Modelo macro-fiscal semi-estructural · Línea base: IFP 4T25 DIPRES",
+                           style={"margin": 0, "fontSize": "0.72rem", "opacity": "0.70"}),
                 ]),
+                # Stats + Logo a la derecha
                 html.Div(
-                    style={"marginLeft": "auto", "fontSize": "0.72rem", "opacity": "0.65", "textAlign": "right"},
+                    style={"marginLeft": "auto", "display": "flex", "alignItems": "center", "gap": "20px"},
                     children=[
-                        f"PIB base 2026: ${P.PIB_NOMINAL_2026:,.1f} bn CLP",
-                        html.Br(),
-                        f"Deuda: {P.DEUDA_PIB_2026 * 100:.1f}% PIB · Ingresos: {P.INGRESOS_PIB_2026 * 100:.1f}% PIB",
+                        # Stats
+                        html.Div(
+                            style={"fontSize": "0.72rem", "opacity": "0.65", "textAlign": "right"},
+                            children=[
+                                f"PIB base 2026: ${P.PIB_NOMINAL_2026:,.1f} bn CLP",
+                                html.Br(),
+                                f"Deuda: {P.DEUDA_PIB_2026 * 100:.1f}% PIB · Ingresos: {P.INGRESOS_PIB_2026 * 100:.1f}% PIB",
+                            ],
+                        ),
+                        # Separador
+                        html.Div(style={"width": "1px", "height": "36px", "backgroundColor": "rgba(255,255,255,0.25)"}),
+                        # Logo en contenedor blanco
+                        html.Div(
+                            style={"backgroundColor": "white", "borderRadius": "8px",
+                                   "padding": "5px 10px", "display": "flex", "alignItems": "center"},
+                            children=[
+                                html.Img(
+                                    src="/assets/logo-focus - copia.jpeg",
+                                    style={"height": "34px", "objectFit": "contain"},
+                                ),
+                            ],
+                        ),
                     ],
                 ),
             ],
@@ -996,6 +1023,49 @@ app.layout = html.Div(
 
         # ── TAB-BLOG: Acerca del modelo ──────────────────────────────────────
         _contenido_blog(),
+
+        # ── FOOTER ───────────────────────────────────────────────────────────
+        html.Footer(
+            style={
+                "backgroundColor": COLORES["header"],
+                "color": "rgba(255,255,255,0.75)",
+                "padding": "18px 28px",
+                "display": "flex",
+                "alignItems": "center",
+                "justifyContent": "space-between",
+                "gap": "16px",
+                "flexWrap": "wrap",
+                "marginTop": "auto",
+            },
+            children=[
+                html.Div(
+                    style={"display": "flex", "alignItems": "center", "gap": "12px"},
+                    children=[
+                        html.Img(
+                            src="/assets/logo-focus - copia.jpeg",
+                            style={"height": "28px", "objectFit": "contain",
+                                   "filter": "brightness(0) invert(1)"},
+                        ),
+                        html.Span(
+                            "Desarrollado por Manuel Villegas · Focus Consulting",
+                            style={"fontSize": "0.78rem", "fontWeight": "600"},
+                        ),
+                    ],
+                ),
+                html.A(
+                    "www.focusconsulting.cl",
+                    href="https://www.focusconsulting.cl",
+                    target="_blank",
+                    style={
+                        "color": "rgba(255,255,255,0.65)",
+                        "fontSize": "0.78rem",
+                        "textDecoration": "none",
+                        "borderBottom": "1px solid rgba(255,255,255,0.3)",
+                        "paddingBottom": "1px",
+                    },
+                ),
+            ],
+        ),
     ],
 )
 
