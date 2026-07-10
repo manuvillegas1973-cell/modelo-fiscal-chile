@@ -1,0 +1,32 @@
+services:
+
+  # ── Servicio 1: FastAPI (API REST) ──────────────────────────────────────────
+  - type: web
+    name: panel-fiscal-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn src.api.app:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHONPATH
+        value: src
+      - key: PYTHON_VERSION
+        value: "3.11"
+
+  # ── Servicio 2: Dash (Frontend) ──────────────────────────────────────────────
+  - type: web
+    name: panel-fiscal-dash
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:server -w 2 -b 0.0.0.0:$PORT -k gevent --timeout 120
+    envVars:
+      - key: PYTHONPATH
+        value: src
+      - key: PYTHON_VERSION
+        value: "3.11"
+      - key: API_URL
+        fromService:
+          name: panel-fiscal-api
+          type: web
+          property: host
