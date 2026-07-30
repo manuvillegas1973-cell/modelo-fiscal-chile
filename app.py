@@ -879,9 +879,16 @@ app.layout = html.Div(
                             style={"backgroundColor": "white", "borderRadius": "8px",
                                    "padding": "5px 10px", "display": "flex", "alignItems": "center"},
                             children=[
-                                html.Img(
-                                    src="/assets/logo-focus - copia.jpeg",
-                                    style={"height": "34px", "objectFit": "contain"},
+                                html.A(
+                                    href="https://www.focusconsulting.cl",
+                                    target="_blank",
+                                    style={"display": "flex", "alignItems": "center"},
+                                    children=[
+                                        html.Img(
+                                            src="/assets/logo-focus - copia.jpeg",
+                                            style={"height": "34px", "objectFit": "contain", "cursor": "pointer"},
+                                        ),
+                                    ],
                                 ),
                             ],
                         ),
@@ -943,6 +950,9 @@ app.layout = html.Div(
                         html.Div(style={"backgroundColor": COLORES["tarjeta"], "borderRadius": "10px", "padding": "6px", "border": f"1px solid {COLORES['borde']}"},
                                  children=[dcc.Graph(id="g-recaudacion", config={"displayModeBar": False})]),
                     ]),
+                    # Panel detalle al hacer clic en gráfico
+                    html.Div(id="detalle-click", style={"display": "none", "marginTop": "12px"}),
+
                     html.P(
                         "⚠ Modelo semi-estructural. Resultados indicativos. "
                         "Multiplicadores: Fornero et al. (2019) BCCh · "
@@ -1041,10 +1051,16 @@ app.layout = html.Div(
                 html.Div(
                     style={"display": "flex", "alignItems": "center", "gap": "12px"},
                     children=[
-                        html.Img(
-                            src="/assets/logo-focus - copia.jpeg",
-                            style={"height": "28px", "objectFit": "contain",
-                                   "filter": "brightness(0) invert(1)"},
+                        html.A(
+                            href="https://www.focusconsulting.cl",
+                            target="_blank",
+                            children=[
+                                html.Img(
+                                    src="/assets/logo-focus - copia.jpeg",
+                                    style={"height": "28px", "objectFit": "contain",
+                                           "filter": "brightness(0) invert(1)", "cursor": "pointer"},
+                                ),
+                            ],
                         ),
                         html.Span(
                             "Desarrollado por Manuel Villegas · Focus Consulting",
@@ -1560,6 +1576,101 @@ def exportar_reporte(_n: int, params: dict) -> dict:  # type: ignore[type-arg]
     )
     html_content = generar_reporte(esc, horizonte=p["anios"])
     return {"content": html_content, "filename": "reporte_tecnico_fiscal.html", "type": "text/html"}
+
+
+# ---------------------------------------------------------------------------
+# Detalle al hacer clic en gráficos
+# ---------------------------------------------------------------------------
+
+@callback(
+    Output("detalle-click", "children"),
+    Output("detalle-click", "style"),
+    Input("g-pib",        "clickData"),
+    Input("g-deuda",      "clickData"),
+    Input("g-balance",    "clickData"),
+    Input("g-recaudacion","clickData"),
+    State("store-params", "data"),
+    prevent_initial_call=True,
+)
+def mostrar_detalle_click(cd_pib, cd_deuda, cd_balance, cd_rec, params):
+    # Determinar cuál gráfico fue clickeado y extraer el año
+    click = cd_pib or cd_deuda or cd_balance or cd_rec
+    if not click:
+        return no_update, no_update
+
+    punto = click["points"][0]
+    anio = punto.get("x")
+    if anio is None:
+        return no_update, no_update
+
+    # Recalcular proyección para obtener todos los datos del año
+    p = params or _DEFAULTS
+    esc = _escenario_desde_sliders(
+        p["iva"], p["idpc"], p["brecha_iva"], p["brecha_idpc"],
+        p["consumo_gob"], p["inv_pub"], p["transferencias"],
+        p["tpm"], p["ptf"],
+    )
+    lb  = linea_base(horizonte=p["anios"])
+    sim = simular(esc, horizonte=p["anios"])
+
+    # Buscar datos del año seleccionado
+    datos_sim  = next((a for a in sim.anios  if a.anio == anio), None)
+    datos_base = next((a for a in lb.anios   if a.anio == anio), None)
+    if not datos_sim or not datos_base:
+        return no_update, no_update
+
+    def fila(etiqueta, val_esc, val_base, unidad=""):
+        diff = val_esc - val_base
+        color_diff = COLORES["ok"] if diff >= 0 else COLORES["peligro"]
+        return html.Tr([
+            html.Td(etiqueta, style={"padding": "6px 12px", "fontSize": "0.82rem", "color": "#374151", "fontWeight": "500"}),
+            html.Td(f"{val_esc:+.2f}{unidad}" if unidad else f"{val_esc:.2f}",
+                    style={"padding": "6px 12px", "fontSize": "0.82rem", "fontWeight": "700", "color": COLORES["header"], "textAlign": "right"}),
+            html.Td(f"{val_base:.2f}{unidad}" if unidad else f"{val_base:.2f}",
+                    style={"padding": "6px 12px", "fontSize": "0.82rem", "color": "#6B7280", "textAlign": "right"}),
+            html.Td(f"{diff:+.2f}{unidad}" if unidad else f"{diff:+.2f}",
+                    style={"padding": "6px 12px", "fontSize": "0.82rem", "fontWeight": "600",
+                           "color": color_diff, "textAlign": "right"}),
+        ], style={"borderBottom": f"1px solid {COLORES['borde']}", "backgroundColor": "white"})
+
+    tabla = html.Table(style={"width": "100%", "borderCollapse": "collapse"}, children=[
+        html.Thead(html.Tr([
+            html.Th("Variable",     style={"padding": "8px 12px", "backgroundColor": COLORES["header"], "color": "white", "fontSize": "0.78rem", "textAlign": "left"}),
+            html.Th("Escenario",    style={"padding": "8px 12px", "backgroundColor": COLORES["header"], "color": "white", "fontSize": "0.78rem", "textAlign": "right"}),
+            html.Th("Línea base",   style={"padding": "8px 12px", "backgroundColor": COLORES["header"], "color": "white", "fontSize": "0.78rem", "textAlign": "right"}),
+            html.Th("Diferencia",   style={"padding": "8px 12px", "backgroundColor": COLORES["header"], "color": "white", "fontSize": "0.78rem", "textAlign": "right"}),
+        ])),
+        html.Tbody([
+            fila("PIB real Δ%",             datos_sim.pib_real_var,          datos_base.pib_real_var,         "%"),
+            fila("PIB nominal (bn CLP)",     datos_sim.pib_nominal,           datos_base.pib_nominal,          ""),
+            fila("Recaudación (bn CLP)",     datos_sim.recaudacion,           datos_base.recaudacion,          ""),
+            fila("Gasto público (bn CLP)",   datos_sim.gasto,                 datos_base.gasto,                ""),
+            fila("Balance fiscal (% PIB)",   datos_sim.balance_efectivo_pib,  datos_base.balance_efectivo_pib, "%"),
+            fila("Deuda bruta (% PIB)",      datos_sim.deuda_pib,             datos_base.deuda_pib,            "%"),
+            fila("Inflación",                datos_sim.inflacion,             datos_base.inflacion,            "%"),
+            fila("Inv. privada Δ%",          datos_sim.inversion_privada_var, datos_base.inversion_privada_var,"%"),
+        ]),
+    ])
+
+    panel = html.Div(style={
+        "backgroundColor": COLORES["tarjeta"], "borderRadius": "10px",
+        "border": f"2px solid {COLORES['esc1']}", "overflow": "hidden",
+        "boxShadow": "0 4px 12px rgba(37,99,235,0.15)",
+    }, children=[
+        html.Div(style={
+            "backgroundColor": COLORES["esc1"], "padding": "10px 16px",
+            "display": "flex", "justifyContent": "space-between", "alignItems": "center",
+        }, children=[
+            html.Span(f"📊 Datos del año {anio}",
+                      style={"color": "white", "fontWeight": "700", "fontSize": "0.92rem"}),
+            html.Span("(clic en otro punto para actualizar)",
+                      style={"color": "rgba(255,255,255,0.7)", "fontSize": "0.72rem"}),
+        ]),
+        tabla,
+    ])
+
+    estilo = {"display": "block", "marginTop": "12px"}
+    return panel, estilo
 
 
 # ---------------------------------------------------------------------------
